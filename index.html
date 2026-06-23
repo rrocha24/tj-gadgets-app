@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TJ Gadgets Excel Maker 📊</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+
+<style>
+  :root {
+    /* Cyberpunk Tech palette */
+    --space-black: #05030f;
+    --space-deep: #081020;
+    --card: rgba(14, 25, 46, 0.75);
+    --card-border: rgba(92, 168, 255, 0.45);
+    --neon-blue: #00e5ff;
+    --neon-purple: #704bff;
+    --neon-green: #00ffb2;
+    --neon-pink: #ff3df0;
+    --primary: #00ffb2;
+    --bubble-bot: rgba(0, 255, 178, 0.12);
+    --bubble-user: linear-gradient(135deg, #184da3, #4b6fff);
+    --text: #e6f0ff;
+    --muted: #86a2c9;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: "Orbitron", "Segoe UI", "Rajdhani", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(0, 255, 178, 0.15), transparent 60%),
+      radial-gradient(1000px 500px at -10% 110%, rgba(0,229,255,.18), transparent 55%),
+      linear-gradient(160deg, var(--space-black), var(--space-deep) 60%, #03080c);
+    overflow: hidden;
+  }
+
+  body::before {
+    content: ""; position: fixed; inset: -50%; z-index: 0; pointer-events: none;
+    background-image:
+      radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 70% 60%, #cfe9ff, transparent),
+      radial-gradient(1px 1px at 40% 80%, #fff, transparent);
+    background-size: 600px 600px; opacity: .5;
+    animation: drift 120s linear infinite;
+  }
+  @keyframes drift { from { transform: translate3d(0,0,0); } to { transform: translate3d(-300px,-300px,0); } }
+
+  .app {
+    position: relative; z-index: 1; max-width: 900px; margin: 0 auto;
+    height: 100vh; display: flex; flex-direction: column; padding: 12px; gap: 12px;
+  }
+
+  /* Header */
+  header.topbar {
+    backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%);
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 18px; padding: 14px 18px;
+    box-shadow: 0 0 24px rgba(0, 255, 178, 0.15), inset 0 0 18px rgba(0,229,255,.08);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .logo { font-size: 34px; line-height: 1; filter: drop-shadow(0 0 8px var(--neon-green)); }
+  .titles h1 {
+    margin: 0; font-size: 22px; letter-spacing: 1.5px; text-transform: uppercase;
+    background: linear-gradient(90deg, #fff, var(--neon-green), var(--neon-blue));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .titles p { margin: 2px 0 0; font-size: 13px; color: var(--neon-blue); }
+
+  /* Toolbar Buttons */
+  .toolbar { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+  .action-btn {
+    background: rgba(0, 255, 178, 0.15); border: 1px solid var(--neon-green); color: var(--neon-green);
+    padding: 8px 12px; border-radius: 10px; cursor: pointer; font-family: inherit; font-weight: 600; transition: all 0.2s;
+  }
+  .action-btn:hover { background: rgba(0, 255, 178, 0.3); box-shadow: 0 0 12px rgba(0, 255, 178, 0.4); }
+  .action-btn.dl-btn { background: rgba(0, 229, 255, 0.15); border-color: var(--neon-blue); color: var(--neon-blue); }
+  .action-btn.dl-btn:hover { background: rgba(0, 229, 255, 0.3); box-shadow: 0 0 12px rgba(0, 229, 255, 0.4); }
+  .action-btn.ai-btn { background: rgba(177, 75, 255, 0.15); border-color: var(--neon-purple); color: var(--neon-purple); }
+  .action-btn.ai-btn:hover { background: rgba(177, 75, 255, 0.3); box-shadow: 0 0 12px rgba(177, 75, 255, 0.4); }
+
+  /* Panels (Viewer & Settings) */
+  .slide-panel {
+    background: var(--card); border: 1px solid var(--card-border); border-radius: 18px;
+    padding: 15px; display: none; flex-direction: column; gap: 12px;
+    box-shadow: 0 0 20px rgba(0, 255, 178, 0.15); max-height: 45vh; overflow-y: auto;
+    backdrop-filter: blur(12px);
+  }
+  .slide-panel.active { display: flex; animation: slideDown 0.3s ease; }
+  @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+  
+  /* AI Settings Panel specific */
+  .ai-settings input {
+    background: rgba(5,3,15,.7); border: 1px solid var(--neon-purple); color: var(--text);
+    padding: 10px; border-radius: 8px; font-family: inherit; outline: none; width: 100%;
+    margin-bottom: 8px;
+  }
+  .ai-settings .status { font-size: 13px; color: var(--neon-green); margin-bottom: 8px; display: none; }
+  .ai-settings .status.active { display: block; }
+  
+  /* Sleek Table Styles */
+  .table-wrapper { overflow-x: auto; border-radius: 8px; border: 1px solid rgba(0, 255, 178, 0.3); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: rgba(5,3,15,0.6); }
+  th, td { border-bottom: 1px solid rgba(0, 255, 178, 0.1); padding: 10px 12px; text-align: left; white-space: nowrap; }
+  th { 
+    background: rgba(0, 255, 178, 0.15); color: var(--neon-green); 
+    text-transform: uppercase; letter-spacing: 1px; font-weight: 700;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover { background: rgba(0, 255, 178, 0.05); }
+  .empty-state { text-align: center; color: var(--muted); padding: 20px; font-style: italic; }
+
+  /* Main Chat Area */
+  main.chat {
+    flex: 1; background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 18px; box-shadow: 0 0 30px rgba(0,255,178,.08), inset 0 0 24px rgba(75, 138, 255, 0.10);
+    display: flex; flex-direction: column; overflow: hidden; backdrop-filter: blur(12px);
+  }
+  .messages { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .row { display: flex; gap: 8px; align-items: flex-end; animation: warpIn .35s ease; }
+  @keyframes warpIn { from { opacity: 0; transform: translateY(12px) scale(.97);} to { opacity: 1; transform: none;} }
+  .row.user { justify-content: flex-end; }
+  .avatar { font-size: 26px; filter: drop-shadow(0 0 6px rgba(0,255,178,.4)); }
+  .bubble {
+    max-width: 80%; padding: 12px 15px; border-radius: 16px; font-size: 15px;
+    line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; position: relative;
+  }
+  .bot .bubble { background: var(--bubble-bot); border: 1px solid rgba(0,255,178,.35); border-bottom-left-radius: 4px; color: #d9faff; }
+  .user .bubble { background: var(--bubble-user); color: #fff; border-bottom-right-radius: 4px; }
+  .typing .bubble { color: var(--neon-purple); font-style: italic; animation: pulseBrain 1.2s infinite; }
+  @keyframes pulseBrain { 0%,100% { box-shadow: 0 0 10px rgba(177,75,255,.2);} 50% { box-shadow: 0 0 22px rgba(177,75,255,.5);} }
+
+  /* Composer & Inputs */
+  .composer { border-top: 1px solid rgba(0, 255, 178, 0.25); padding: 12px; display: flex; gap: 8px; align-items: center; }
+  
+  .file-upload-wrapper { position: relative; }
+  .file-upload-wrapper input[type="file"] { display: none; }
+  .file-btn {
+    background: rgba(0, 229, 255, 0.15); border: 1px solid var(--neon-blue); color: #fff;
+    border-radius: 12px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 20px; transition: 0.2s;
+  }
+  .file-btn:hover { background: rgba(0, 229, 255, 0.3); box-shadow: 0 0 12px rgba(0, 229, 255, 0.4); }
+
+  .composer input[type="text"] {
+    flex: 1; background: rgba(5,3,15,.7); border: 1px solid var(--card-border); color: var(--text);
+    padding: 12px 14px; border-radius: 12px; font-family: inherit; font-size: 15px; outline: none; transition: 0.2s;
+  }
+  .composer input[type="text"]:focus { border-color: var(--neon-green); box-shadow: 0 0 16px rgba(0, 255, 178, 0.3); }
+  
+  .send {
+    background: linear-gradient(135deg, var(--neon-blue), var(--neon-green)); color: #000;
+    border: none; border-radius: 12px; padding: 0 20px; height: 44px; font-size: 15px; font-weight: 700;
+    text-transform: uppercase; cursor: pointer; box-shadow: 0 0 18px rgba(0, 255, 178, 0.4); transition: 0.2s;
+  }
+  .send:hover { filter: brightness(1.2); box-shadow: 0 0 26px rgba(0,255,178,.6); }
+  .send:disabled { opacity: 0.5; cursor: not-allowed; }
+  
+  .hint { text-align: center; font-size: 12px; color: var(--muted); padding: 2px 0 6px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div class="logo">📊</div>
+    <div class="titles">
+      <h1>TJ Gadgets</h1>
+      <p>AI Data-to-Excel Agent</p>
+    </div>
+    <div class="toolbar">
+      <button id="toggleAiBtn" class="action-btn ai-btn">⚙️ AI Setup</button>
+      <button id="toggleViewerBtn" class="action-btn">👁️ Preview Data</button>
+      <button id="downloadBtn" class="action-btn dl-btn">💾 Download .xlsx</button>
+    </div>
+  </header>
+
+  <div id="aiPanel" class="slide-panel ai-settings">
+    <h3>🧠 AI Extraction Settings</h3>
+    <p style="font-size:13px; color:var(--muted); margin:0;">
+      Paste your free Google Gemini API Key here to enable intelligent extraction. The AI will magically read messy PDFs or text and structure them perfectly. Keys are saved locally in your browser.
+    </p>
+    <div id="aiStatus" class="status">✅ AI Extraction Activated</div>
+    <input type="password" id="apiKeyInput" placeholder="Enter Gemini API Key (AIzaSy...)" />
+    <button id="saveKeyBtn" class="action-btn ai-btn" style="align-self: flex-start;">Save Key</button>
+  </div>
+
+  <div id="viewerPanel" class="slide-panel">
+    <h3>Sleek Spreadsheet Preview</h3>
+    <div class="table-wrapper" id="tableContainer">
+      <div class="empty-state">No data added yet. Send some text or upload a file!</div>
+    </div>
+    <button class="action-btn dl-btn" onclick="triggerDownload()" style="align-self: flex-start; margin-top: 10px;">Download Excel File</button>
+  </div>
+
+  <main class="chat">
+    <div id="messages" class="messages" aria-live="polite"></div>
+    <form id="composer" class="composer" autocomplete="off">
+      <div class="file-upload-wrapper">
+        <label for="fileInput" class="file-btn" title="Upload PDF, CSV, or TXT">📎</label>
+        <input type="file" id="fileInput" accept=".txt,.csv,.pdf" />
+      </div>
+      <input id="input" type="text" placeholder="Type info manually or paste raw text here..." />
+      <button id="send" class="send" type="submit">Process</button>
+    </form>
+  </main>
+  <div class="hint">Upload PDFs/Text or type manually. Turn on AI Setup for advanced messy-data extraction.</div>
+</div>
+
+<script>
+// Configure PDF.js worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+/* ============================================================================
+   STATE & DATA MANAGEMENT
+   ========================================================================== */
+let excelData = []; // Array of objects representing rows
+
+// Setup UI Panels
+const viewerPanel = document.getElementById("viewerPanel");
+const aiPanel = document.getElementById("aiPanel");
+
+document.getElementById("toggleViewerBtn").addEventListener("click", () => {
+  aiPanel.classList.remove("active");
+  viewerPanel.classList.toggle("active");
+  if (viewerPanel.classList.contains("active")) renderTablePreview();
+});
+
+document.getElementById("toggleAiBtn").addEventListener("click", () => {
+  viewerPanel.classList.remove("active");
+  aiPanel.classList.toggle("active");
+});
+
+// AI Key Management
+const apiKeyInput = document.getElementById("apiKeyInput");
+const saveKeyBtn = document.getElementById("saveKeyBtn");
+const aiStatus = document.getElementById("aiStatus");
+
+function loadApiKey() {
+  const key = localStorage.getItem("tj_gemini_key");
+  if (key) {
+    apiKeyInput.value = key;
+    aiStatus.classList.add("active");
+  }
+}
+
+saveKeyBtn.addEventListener("click", () => {
+  const key = apiKeyInput.value.trim();
+  if (key) {
+    localStorage.setItem("tj_gemini_key", key);
+    aiStatus.classList.add("active");
+    addMessage("🧠 AI API Key saved locally! Intelligent extraction is now active.", "bot");
+  } else {
+    localStorage.removeItem("tj_gemini_key");
+    aiStatus.classList.remove("active");
+    addMessage("API Key removed. Falling back to standard manual extraction.", "bot");
+  }
+  aiPanel.classList.remove("active");
+});
+
+loadApiKey(); // Init on load
+
+// Download Logic
+document.getElementById("downloadBtn").addEventListener("click", triggerDownload);
+
+function triggerDownload() {
+  if (excelData.length === 0) {
+    alert("The spreadsheet is empty! Add some data first.");
+    return;
+  }
+  const worksheet = XLSX.utils.json_to_sheet(excelData);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "TJ_Gadgets_Data");
+  XLSX.writeFile(workbook, "TJ_Gadgets_Export.xlsx");
+  addMessage("💾 Success! Your highly organized Excel file has been downloaded.", "bot");
+}
+
+/* ============================================================================
+   DATA PARSING LOGIC (AI vs STANDARD)
+   ========================================================================== */
+
+// 1. Advanced AI Parsing using Gemini
+async function extractWithAI(text, apiKey) {
+  const prompt = `You are a professional data entry bot. I am going to give you raw, messy text (potentially from a PDF or copy/paste). 
+  Analyze the text, figure out what the logical columns should be, and extract all the records.
+  
+  Format your response STRICTLY as a JSON array of objects. 
+  Make the keys clean, capitalized, and descriptive (e.g., "ProductName", "Price", "Date").
+  DO NOT wrap the response in markdown code blocks (\`\`\`json). Return ONLY the raw JSON array starting with [ and ending with ].
+  
+  Raw Text to process:
+  ${text}`;
+
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.1 } // Keep it strictly factual
+    })
+  });
+
+  if (!response.ok) throw new Error("API request failed. Check your API key.");
+
+  const data = await response.json();
+  let rawJson = data.candidates[0].content.parts[0].text;
+  
+  // Cleanup in case the LLM ignored instructions and added markdown
+  rawJson = rawJson.replace(/```json/g, '').replace(/```/g, '').trim();
+  
+  const parsedData = JSON.parse(rawJson);
+  
+  if (Array.isArray(parsedData)) {
+    excelData = excelData.concat(parsedData);
+    return parsedData.length;
+  }
+  return 0;
+}
+
+// 2. Fallback Standard Parsing
+function parseStandardData(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  let parsedCount = 0;
+
+  lines.forEach(line => {
+    let rowData = {};
+    if (line.includes(':')) {
+      const pairs = line.split(',');
+      pairs.forEach(pair => {
+        const [key, ...val] = pair.split(':');
+        if (key && val) rowData[key.trim()] = val.join(':').trim();
+      });
+    } else if (line.includes(',')) {
+      const values = line.split(',');
+      values.forEach((val, index) => rowData[`Column_${index + 1}`] = val.trim());
+    } else {
+      rowData["Extracted_Data"] = line;
+    } async function extractWithAI(text) {
+  // Call our secure Vercel serverless function
+  const response = await fetch('/api/extract', {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: text })
+  });
+
+  if (!response.ok) throw new Error("Failed to connect to the serverless backend.");
+
+  const parsedData = await response.json();
+  
+  if (Array.isArray(parsedData)) {
+    excelData = excelData.concat(parsedData);
+    return parsedData.length;
+  }
+  return 0;
+}
+
+    if (Object.keys(rowData).length > 0) {
+      excelData.push(rowData);
+      parsedCount++;
+    }
+  });
+  return parsedCount;
+}
+
+// 3. UI Rendering for Table
+function renderTablePreview() {
+  const container = document.getElementById("tableContainer");
+  if (excelData.length === 0) {
+    container.innerHTML = `<div class="empty-state">No data added yet. Send some text or upload a file!</div>`;
+    return;
+  }
+
+  // Extract all unique headers
+  let headers = new Set();
+  excelData.forEach(row => Object.keys(row).forEach(key => headers.add(key)));
+  headers = Array.from(headers);
+
+  let html = `<table><thead><tr>`;
+  headers.forEach(h => html += `<th>${h}</th>`);
+  html += `</tr></thead><tbody>`;
+
+  excelData.forEach(row => {
+    html += `<tr>`;
+    headers.forEach(h => {
+      html += `<td>${row[h] !== undefined ? row[h] : ''}</td>`;
+    });
+    html += `</tr>`;
+  });
+  html += `</tbody></table>`;
+  
+  container.innerHTML = html;
+}
+
+/* ============================================================================
+   FILE UPLOAD LOGIC
+   ========================================================================== */
+const fileInput = document.getElementById("fileInput");
+
+fileInput.addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  addMessage(`📎 Uploaded file: **${file.name}**. Processing...`, "user");
+  showAITyping();
+
+  try {
+    let extractedText = "";
+
+    if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        extractedText += textContent.items.map(s => s.str).join(" ") + "\n";
+      }
+    } else {
+      extractedText = await file.text();
+    }
+
+    await processExtractedText(extractedText);
+
+  } catch (err) {
+    hideTyping();
+    console.error(err);
+    addMessage("❌ Sorry, I encountered an error trying to read that file. Ensure it is a valid text, CSV, or readable PDF.", "bot");
+  }
+
+  fileInput.value = "";
+});
+
+/* ============================================================================
+   CHAT & PROCESSING LOGIC
+   ========================================================================== */
+const messagesEl = document.getElementById("messages");
+const inputEl = document.getElementById("input");
+const formEl = document.getElementById("composer");
+const sendBtn = document.getElementById("send");
+
+function addMessage(text, who) {
+  const row = document.createElement("div");
+  row.className = "row " + who;
+
+  const avatar = document.createElement("div");
+  avatar.className = "avatar";
+  avatar.textContent = who === "bot" ? "🤖" : "👤";
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.innerHTML = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+
+  if (who === "user") { 
+    row.appendChild(bubble); row.appendChild(avatar); 
+  } else { 
+    row.appendChild(avatar); row.appendChild(bubble); 
+  }
+
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function showAITyping() {
+  const row = document.createElement("div");
+  row.className = "row bot typing";
+  row.id = "typingRow";
+  const apiKey = localStorage.getItem("tj_gemini_key");
+  const msg = apiKey ? "🧠 AI is analyzing and structuring data..." : "Formatting data into rows...";
+  row.innerHTML = `<div class="avatar">🤖</div><div class="bubble">${msg}</div>`;
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function hideTyping() {
+  const t = document.getElementById("typingRow");
+  if (t) t.remove();
+}
+
+async function processExtractedText(text) {
+  const apiKey = localStorage.getItem("tj_gemini_key");
+  let rowsAdded = 0;
+
+  try {
+    if (apiKey) {
+      rowsAdded = await extractWithAI(text, apiKey);
+    } else {
+      rowsAdded = parseStandardData(text);
+    }
+
+    hideTyping();
+    if (viewerPanel.classList.contains("active")) renderTablePreview();
+    
+    if (apiKey) {
+      addMessage(`✨ **AI Magic Complete!** I intelligently extracted **${rowsAdded} row(s)**. The spreadsheet now has ${excelData.length} total rows.`, "bot");
+    } else {
+      addMessage(`✅ I parsed **${rowsAdded} row(s)** from your message using standard parsing. (Add an API key in settings for AI extraction). The spreadsheet now has ${excelData.length} total rows.`, "bot");
+    }
+  } catch (error) {
+    hideTyping();
+    addMessage(`❌ **Error:** AI extraction failed. Please check your API key in the settings. (${error.message})`, "bot");
+  }
+}
+
+formEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = inputEl.value.trim();
+  if (!text) return;
+  
+  inputEl.value = "";
+  sendBtn.disabled = true;
+  
+  addMessage(text, "user");
+  showAITyping();
+  
+  await processExtractedText(text);
+  sendBtn.disabled = false;
+});
+
+// Initial Welcome Message
+window.addEventListener("load", () => {
+  setTimeout(() => {
+    addMessage("Hello! I'm the **TJ Gadgets AI Excel Maker** 📊.\n\nYou can manually type data, or click the 📎 icon to upload a messy PDF/Text file.\n\n**Pro-Tip:** Open the ⚙️ AI Setup menu at the top to give me a 'Brain'. Once active, I will magically organize unstructured paragraphs into beautiful spreadsheet columns!", "bot");
+  }, 400);
+});
+</script>
+</body>
+</html>
